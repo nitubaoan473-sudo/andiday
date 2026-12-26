@@ -1,208 +1,125 @@
-// vip.js: phần mở rộng VIP Pro cho An Đi Dạy THCS
-(()=>{
-const $=(s,e=document)=>e.querySelector(s), r=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[r(0,a.length-1)];
-const mix=a=>{for(let i=a.length-1;i>0;i--){const j=r(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
-const store={get:(k,d)=>{try{return localStorage.getItem('vip_'+k)??d}catch{return d}},set:(k,v)=>{try{localStorage.setItem('vip_'+k,v)}catch{}}};
-const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
-const btn=(t,f,cls='')=>el('button',{type:'button',textContent:t,onclick:f,className:cls});
-const row=(...c)=>el('div',{className:'row'},...c);
-const save=(blob,name)=>{const a=el('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
-const dlg=el('dialog',{style:'width:min(900px,96vw)'}), body=el('div');
-
-/* Pháo hoa và nhạc chào */
-let ac;
-function music(){
-  if(store.get('music','1')!=='1')return;
-  ac??=new AudioContext();ac.resume();
-  [523,523,659,784,659,784,1047,0,880,784,880,1047,1175,1047,0,784,1047,1319,1568].forEach((f,i)=>{if(!f)return;
-    const t=ac.currentTime+i*.22,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=f;
-    g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.45)});
-}
-function party(msg,ms=8000){
-  const box=el('div',{style:'position:fixed;inset:0;z-index:160;display:grid;place-items:center;background:#070a24d9;cursor:pointer',title:'Bấm để vào'});
-  const c=el('canvas',{width:innerWidth,height:innerHeight,style:'position:absolute;inset:0'});
-  box.append(c,el('h1',{textContent:msg,style:'position:relative;color:#ffe27a;text-align:center;padding:20px;font-size:clamp(28px,6vw,60px);text-shadow:0 0 24px #ff5fa2'}));
-  (dlg.open?dlg:document.body).append(box);music();
-  const x=c.getContext('2d');let p=[],n=0,done=false;
-  const end=()=>{done=true;box.remove()};box.onclick=end;setTimeout(end,ms);
-  (function f(){if(done)return;
-    if(n++%12===0){const X=r(0,c.width),Y=r(40,c.height*.6),h=r(0,360);for(let i=0;i<120;i++){const a=Math.random()*6.28,s=Math.random()*6;p.push({x:X,y:Y,u:Math.cos(a)*s,v:Math.sin(a)*s,l:70,h})}}
-    x.clearRect(0,0,c.width,c.height);p=p.filter(q=>q.l-->0);
-    for(const q of p){q.x+=q.u;q.y+=q.v;q.v+=.06;q.u*=.98;x.fillStyle=`hsl(${q.h} 100% 65% / ${q.l/70})`;x.fillRect(q.x,q.y,3,3)}
-    requestAnimationFrame(f)})();
-}
-
-/* Máy sinh câu hỏi Toán: đáp án được tính trực tiếp */
-const gcd=(a,b)=>b?gcd(b,a%b):a;
-const Q={
-6:[()=>{const a=-r(1,50),b=r(2,12),c=r(2,12);return[`Tính: (${a}) + ${b} × ${c}`,a+b*c]},
-   ()=>{const k=r(2,12),a=k*r(2,12),b=k*r(2,12);return[`Tìm ƯCLN(${a}, ${b})`,gcd(a,b)]},
-   ()=>{const p=5*r(1,19),n=20*r(2,50);return[`Tính ${p}% của ${n}`,p*n/100]},
-   ()=>{const b=r(3,30),a=b+r(1,20);return[`Hình chữ nhật dài ${a} cm, rộng ${b} cm. Diện tích là bao nhiêu cm²?`,a*b]}],
-7:[()=>{const a=r(1,12),b=r(13,25),k=r(2,9);return[`Tìm x, biết ${a}/${b} = x/${b*k}`,a*k]},
-   ()=>{const a=r(25,85),b=r(25,85);return[`Tam giác ABC có góc A = ${a}°, góc B = ${b}°. Góc C bằng bao nhiêu độ?`,180-a-b]},
-   ()=>{const a=r(2,6),b=r(1,9),c=r(1,20),x=pick([-4,-3,-2,-1,1,2,3,4]);return[`Cho P(x) = ${a}x² − ${b}x + ${c}. Tính P(${x})`,a*x*x-b*x+c]},
-   ()=>{const m=r(2,5),n=m+r(1,4),k=r(3,20);return[`Chia ${(m+n)*k} quyển vở thành hai phần tỉ lệ với ${m} và ${n}. Phần lớn có bao nhiêu quyển?`,n*k]}],
-8:[()=>{const b=r(11,49),a=100-b;return[`Tính nhanh: ${a}² − ${b}²`,(a-b)*100]},
-   ()=>{const a=r(2,9),x=r(-12,12),b=r(1,30);return[`Tìm x, biết ${a}x + ${b} = ${a*x+b}`,x]},
-   ()=>{const[a,b,c]=pick([[3,4,5],[5,12,13],[8,15,17],[7,24,25],[20,21,29]]),k=r(1,6);return[`Tam giác vuông có hai cạnh góc vuông ${a*k} cm và ${b*k} cm. Cạnh huyền dài bao nhiêu cm?`,c*k]},
-   ()=>{const t=pick([4,5,10,20,25,50]),d=r(1,t-1);return[`Hộp có ${d} bi đỏ và ${t-d} bi xanh cùng kích thước. Lấy ngẫu nhiên 1 viên, xác suất được bi đỏ là bao nhiêu %?`,100*d/t]}],
-9:[()=>{const x=r(-10,15),y=r(-10,15);return[`Cho hệ x + y = ${x+y} và x − y = ${x-y}. Tìm x`,x]},
-   ()=>{const p=r(1,9),q=p+r(1,9);return[`Nghiệm lớn hơn của phương trình x² − ${p+q}x + ${p*q} = 0 là?`,q]},
-   ()=>{const a=r(2,12),n=pick([2,3,5,6,7]);return[`Biết √${a*a*n} = k√${n}. Tìm k`,a]},
-   ()=>{const R=r(2,30);return[`Hình tròn bán kính ${R} cm có diện tích kπ cm². Tìm k`,R*R]}]};
-const make=k=>{const[q,a]=pick(Q[k])(),s=new Set([a]);for(const d of mix([1,-1,2,-2,5,-5,10,-10]))if(s.size<4&&(a<=0||a+d>0))s.add(a+d);return{q,a,o:mix([...s])}};
-const gradeSel=()=>el('select',{ariaLabel:'Khối'},...[6,7,8,9].map(k=>el('option',{value:k,textContent:'Toán '+k})));
-
-/* Tạo đề và tải Word */
-function exam(){
-  const s=gradeSel(),n=el('select',{ariaLabel:'Số câu'},...[10,20,30,40].map(v=>el('option',{value:v,textContent:v+' câu'}))),out=el('div');let list=[],k;
-  const opts=x=>x.o.map((v,j)=>`${'ABCD'[j]}. ${v}`).join(' \u2003 ');
-  const go=()=>{k=s.value;const m=new Map();while(m.size<+n.value){const x=make(k);m.set(x.q,x)}list=[...m.values()];
-    out.replaceChildren(...list.map((x,i)=>el('p',{},el('b',{textContent:`Câu ${i+1}. ${x.q}`}),el('br'),opts(x))))};
-  const word=()=>{const h=`<meta charset="utf-8"><h2 style="text-align:center">ĐỀ KIỂM TRA TOÁN ${k}</h2><p>Họ và tên: ........................ Lớp: ......</p>`
-    +list.map((x,i)=>`<p><b>Câu ${i+1}.</b> ${x.q}<br>${opts(x)}</p>`).join('')
-    +'<br style="page-break-before:always"><h3>ĐÁP ÁN</h3><p>'+list.map((x,i)=>`${i+1}${'ABCD'[x.o.indexOf(x.a)]}`).join(', ')+'</p>';
-    save(new Blob(['\ufeff',h],{type:'application/msword'}),`de-toan-${k}.doc`)};
-  body.replaceChildren(row(s,n,btn('⚡ Tạo đề mới',go),btn('⬇️ Tải Word',word,'gold')),out);go();
-}
-
-/* 3 trò chơi */
-function games(){
-  const s=gradeSel(),out=el('div');
-  body.replaceChildren(row(s,...['🏎️ Đua xe','🎁 Hộp quà may mắn','🐲 Đại chiến trùm'].map((t,i)=>btn(t,()=>play(i,s.value,out)))),out);
-}
-function play(m,k,out){
-  let t=0,sc=[0,0],hp=10,heart=3;
-  const status=()=>m===0?`Đội 1: ${'🔥'.repeat(sc[0])}🏎️ ${sc[0]}/7 | Đội 2: ${'🔥'.repeat(sc[1])}🏎️ ${sc[1]}/7`:m===1?`Đội 1: ${sc[0]} điểm | Đội 2: ${sc[1]} điểm (đích 100)`:`🐲 ${'🟥'.repeat(hp)}  ${'❤️'.repeat(heart)}`;
-  const turn=()=>{const x=make(k),ans=el('div',{className:'grid'});
-    ans.append(...x.o.map(v=>btn(String(v),()=>{
-      const ok=v===x.a;let note=ok?'✅ Đúng!':`❌ Sai, đáp án là ${x.a}`,win='';
-      if(m===0){if(ok&&++sc[t]>=7)win=`Đội ${t+1} về đích!`}
-      else if(m===1){if(ok){const p=pick([10,20,30,50,-20]);sc[t]+=p;note+=p<0?` 💣 ${p} điểm`:` 🎁 +${p} điểm`;if(sc[t]>=100)win=`Đội ${t+1} chiến thắng!`}}
-      else if(ok){if(!--hp)win='Cả lớp đã hạ được trùm!'}
-      else if(!--heart)note+=' 💀 Trùm thắng rồi, chơi lại nhé!';
-      t=1-t;
-      out.replaceChildren(el('h3',{textContent:status()}),el('p',{textContent:note}),win||!heart?btn('Chơi lại',()=>play(m,k,out)):btn('Câu tiếp',turn));
-      if(win)party('🏆 '+win,5000)},'gbtn')));
-    out.replaceChildren(el('h3',{textContent:status()}),el('p',{textContent:(m<2?`Lượt Đội ${t+1}. `:'')+x.q}),ans)};
-  turn();
-}
-
-/* Kho ảnh tự vẽ, tải PNG */
-function draw(c,seed,frame){
-  const x=c.getContext('2d'),W=c.width,H=c.height;let s=(seed+1)*2654435761%2147483646+1;
-  const rnd=()=>(s=s*16807%2147483647)/2147483647;
-  const h=rnd()*360,col=(d,l)=>`hsl(${(h+d)%360} 80% ${l}%)`,gr=x.createLinearGradient(0,0,W,H);
-  gr.addColorStop(0,col(0,88));gr.addColorStop(1,col(70,72));x.fillStyle=gr;x.fillRect(0,0,W,H);
-  for(let i=0;i<60;i++){const X=rnd()*W,Y=rnd()*H,R=(.01+rnd()*.05)*W;x.fillStyle=x.strokeStyle=`hsl(${(h+rnd()*140)%360} 85% 60% / .45)`;x.beginPath();
-    if(seed%3===0){x.arc(X,Y,R,0,7);x.fill()}
-    else if(seed%3===1){for(let j=0;j<10;j++){const a=j*Math.PI/5,q=j%2?R/2.3:R;x.lineTo(X+q*Math.sin(a),Y-q*Math.cos(a))}x.fill()}
-    else{x.lineWidth=R/6;x.arc(X,Y,R*1.5,0,Math.PI);x.stroke()}}
-  if(!frame)return;
-  x.fillStyle='#fffdf5';x.fillRect(W*.07,H*.09,W*.86,H*.82);x.strokeStyle=col(200,35);
-  x.lineWidth=W*.012;x.strokeRect(W*.09,H*.12,W*.82,H*.76);x.lineWidth=W*.003;x.strokeRect(W*.105,H*.14,W*.79,H*.72);
-  x.fillStyle=col(200,30);x.font=`bold ${W*.07}px serif`;x.textAlign='center';x.fillText('GIẤY KHEN',W/2,H*.3);
-}
-function gallery(){
-  let page=0,frame=false;const out=el('div',{className:'grid'}),info=el('b');
-  const show=()=>{info.textContent=`Trang ${page+1}`;out.replaceChildren(...Array.from({length:12},(_,i)=>{
-    const seed=page*12+i,c=el('canvas',{width:400,height:283,style:'width:100%;border-radius:10px'});draw(c,seed,frame);
-    return el('div',{},c,btn('⬇️ Tải ảnh',()=>{const big=el('canvas',{width:2000,height:1415});draw(big,seed,frame);big.toBlob(b=>save(b,`anh-${frame?'khung':'nen'}-${seed+1}.png`))},'sm'))}))};
-  body.replaceChildren(row(btn('Hình nền',()=>{frame=false;show()}),btn('Khung giấy khen',()=>{frame=true;show()}),btn('◀',()=>{page=Math.max(0,page-1);show()},'alt'),info,btn('▶',()=>{page++;show()},'alt')),out);show();
-}
-
-/* Quản trị: bấm 3 lần vào hình Thầy An */
-function admin(){
-  const i=el('input',{value:store.get('hello',''),placeholder:'Lời chào riêng',ariaLabel:'Lời chào'}),m=el('input',{type:'checkbox',checked:store.get('music','1')==='1'});
-  body.replaceChildren(el('h3',{textContent:'🔐 Quản trị'}),row(i,el('label',{},m,' Bật nhạc chào'),btn('Lưu',()=>{store.set('hello',i.value);store.set('music',m.checked?'1':'0');party(i.value||'Đã lưu!',3000)})));
-}
-const show=fn=>{if(!dlg.open)dlg.showModal();fn()};
-let taps=0,last=0;
-document.addEventListener('click',e=>{
-  if(!e.target.matches('nav .brand img,.hero3d img'))return;
-  taps=Date.now()-last<800?taps+1:1;last=Date.now();if(taps<3)return;taps=0;
-  setTimeout(()=>{if($('#dlg')?.open)return; // đã có hộp quản trị khác thì không mở chồng
-    const p=prompt('Mật khẩu quản trị');if(p===null)return;if(p!=='ANLAM')return alert('Sai mật khẩu');show(admin)},300);
-});
-
-dlg.append(row(btn('📝 Tạo đề',()=>show(exam),'alt'),btn('🎮 Trò chơi mới',()=>show(games),'alt'),btn('🖼️ Kho ảnh',()=>show(gallery),'alt'),el('span',{className:'sp'}),btn('✕ Đóng',()=>dlg.close(),'bad')),body);
-const fab=btn('✨ VIP Pro',()=>show(exam),'gold');fab.style.cssText='position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:30;box-shadow:0 6px 24px #ff9d2e99';
-document.body.append(dlg,fab);
-document.addEventListener('submit',e=>{if(!e.target.closest?.('#gate'))return;
-  const name=$('input',e.target)?.value.trim()||'';party(store.get('hello','')||`🎉 Nhiệt liệt chào mừng Thầy/Cô ${name}!`)},true);
-
-/* Soạn giáo án: khung Phụ lục IV, Công văn 5512 */
-const esc=t=>String(t).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
-const field=(label,value='',tag='input')=>{const i=el(tag,{value});return[el('label',{className:'f'},label,i),i]};
-const doc=(html,name)=>save(new Blob(['\ufeff<meta charset="utf-8">',html],{type:'application/msword'}),name+'.doc');
-function lesson(){
-  const F=[['Môn học','Toán'],['Lớp','6'],['Tên bài dạy'],['Số tiết','1'],['Yêu cầu cần đạt (mỗi dòng một ý)','','textarea'],['Thiết bị, học liệu','Máy chiếu, phiếu học tập']].map(a=>field(...a));
-  const out=el('div',{contentEditable:'true',className:'card'});
-  const go=()=>{const[m,l,t,n,y,h]=F.map(f=>esc(f[1].value.trim()||'........'));
-    out.innerHTML=`<p>Trường: ................ Tổ: ................ Giáo viên: ................</p><h2>KẾ HOẠCH BÀI DẠY: ${t.toUpperCase()}</h2><p>Môn: ${m}; lớp ${l}. Thời gian thực hiện: ${n} tiết</p><h3>I. Mục tiêu</h3><p><b>1. Về kiến thức:</b><br>${y.replace(/\n/g,'<br>')}</p><p><b>2. Về năng lực:</b> ........</p><p><b>3. Về phẩm chất:</b> ........</p><h3>II. Thiết bị dạy học và học liệu</h3><p>${h}</p><h3>III. Tiến trình dạy học</h3>`
-    +['Mở đầu (xác định vấn đề)','Hình thành kiến thức mới','Luyện tập','Vận dụng'].map((x,i)=>`<h3>Hoạt động ${i+1}: ${x}</h3><p>a) Mục tiêu: ........<br>b) Nội dung: ........<br>c) Sản phẩm: ........<br>d) Tổ chức thực hiện:<br>- Chuyển giao nhiệm vụ: ........<br>- Thực hiện nhiệm vụ: ........<br>- Báo cáo, thảo luận: ........<br>- Kết luận, nhận định: ........</p>`).join('')};
-  body.replaceChildren(...F.map(f=>f[0]),row(btn('⚡ Tạo khung giáo án',go),btn('⬇️ Tải Word',()=>{if(!out.innerHTML)go();doc(out.innerHTML,'giao-an')},'gold')),out);
-}
-
-/* Website thiệp, thư mời, triển lãm */
-const TH={'Chúc mừng, khen thưởng':['#ff5fa2','#5b2bbd','🎉'],'Mời họp phụ huynh':['#0f9d9a','#14285a','💌'],'Lễ hội':['#e4572e','#8a1c5b','🏮'],'Triển lãm tranh':['#1b1456','#05061a','🎨']};
-const shrink=async f=>{const b=await createImageBitmap(f),k=Math.min(1,1200/Math.max(b.width,b.height)),c=el('canvas',{width:b.width*k,height:b.height*k});c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.82)};
-function studio(){
-  const type=el('select',{ariaLabel:'Mẫu'},...Object.keys(TH).map(t=>el('option',{textContent:t})));
-  const F=[field('Tiêu đề','Thân mời'),field('Tên người nhận'),field('Lời nhắn','','textarea'),field('Thời gian, địa điểm')];
-  const pics=el('input',{type:'file',accept:'image/*',multiple:true,ariaLabel:'Chọn ảnh'}),out=el('iframe',{title:'Xem trước',style:'width:100%;height:420px;border:0;border-radius:14px'});
-  const build=async()=>{const[a,b,e]=TH[type.value],[t,n,m,w]=F.map(f=>esc(f[1].value)),imgs=await Promise.all([...pics.files].map(shrink));
-    return `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Charm:wght@700&display=swap"><style>body{margin:0;min-height:100vh;box-sizing:border-box;background:linear-gradient(150deg,${a},${b});color:#fff;font:18px/1.7 system-ui;text-align:center;padding:40px 16px}h1,h2{font-family:Charm,cursive;line-height:1.4;margin:0}h1{font-size:clamp(40px,9vw,84px);color:#ffe27a}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px;max-width:1000px;margin:32px auto}img{width:100%;box-sizing:border-box;border:10px solid #fff8e6;box-shadow:0 14px 30px #0008;transition:scale .3s}img:hover{scale:1.06}i{position:fixed;bottom:-50px;font-size:30px;animation:up 7s linear infinite;pointer-events:none}@keyframes up{to{translate:0 -115vh;rotate:360deg}}</style><h1>${t}</h1><h2>${n}</h2><p style="white-space:pre-line">${m}</p><p><b>${w}</b></p><main>${imgs.map(s=>`<img src="${s}" alt="">`).join('')}</main>`
-    +Array.from({length:18},(_,i)=>`<i style="left:${i*5.6}%;animation-delay:-${i*7%18*.4}s">${e}</i>`).join('')};
-  body.replaceChildren(type,...F.map(f=>f[0]),row(pics,btn('👀 Xem trước',async()=>out.srcdoc=await build()),btn('⬇️ Tải website',async()=>save(new Blob([await build()],{type:'text/html'}),'thiep.html'),'gold')),out);
-}
-
-/* Viết tên thư pháp */
-document.head.append(el('link',{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Charm:wght@700&display=swap'}));
-function calli(){
-  const[lab,i]=field('Viết tên','Minh Anh'),c=el('canvas',{width:1200,height:800,style:'width:100%;border-radius:14px'});
-  const go=async()=>{await document.fonts.load('700 200px Charm',i.value);const x=c.getContext('2d');x.fillStyle='#b3161f';x.fillRect(0,0,1200,800);x.strokeStyle=x.fillStyle='#ffd45e';x.lineWidth=12;x.strokeRect(40,40,1120,720);x.textAlign='center';x.textBaseline='middle';x.font='700 200px Charm';x.fillText(i.value,600,400,1020)};
-  i.oninput=go;body.replaceChildren(lab,c,row(btn('⬇️ Tải ảnh',()=>c.toBlob(b=>save(b,'thu-phap.png')),'gold')));go();
-}
-
-/* 320 phiếu Toán: mỗi số phiếu luôn ra cùng một nội dung */
-const TOPIC={6:['Số nguyên','ƯCLN','Phần trăm','Hình chữ nhật'],7:['Tỉ lệ thức','Góc tam giác','Giá trị đa thức','Chia tỉ lệ'],8:['Hằng đẳng thức','Phương trình bậc nhất','Pythagore','Xác suất'],9:['Hệ phương trình','Phương trình bậc hai','Căn bậc hai','Hình tròn']};
-function sheet(k,t,i){
-  const old=Math.random;let s=(k*1000+t*100+i+1)*2654435761%2147483646+1;Math.random=()=>(s=s*16807%2147483647)/2147483647;
-  const m=new Map();try{for(let n=0;m.size<10&&n<300;n++)m.set(...Q[k][t]())}finally{Math.random=old}
-  const L=[...m];
-  doc(`<h2>PHIẾU BÀI TẬP TOÁN ${k}: ${TOPIC[k][t]} (số ${i+1})</h2><p>Họ và tên: ............ Lớp: ......</p>${L.map(([q],j)=>`<p>Câu ${j+1}. ${q}<br>................................</p>`).join('')}<br style="page-break-before:always"><h3>ĐÁP ÁN</h3><p>${L.map(([,a],j)=>`${j+1}) ${a}`).join('; ')}</p>`,`phieu-toan-${k}-${t+1}-${i+1}`);
-}
-function library(){
-  const s=gradeSel(),out=el('div',{className:'grid'});
-  const list=()=>out.replaceChildren(...TOPIC[s.value].flatMap((name,t)=>Array.from({length:20},(_,i)=>btn(`📄 ${name}, phiếu ${i+1}`,()=>sheet(+s.value,t,i),'alt'))));
-  s.onchange=list;body.replaceChildren(s,out);list();
-}
-
-/* Nhà đa năng 3D */
-function hall(){
-  const S=[['📘 Giáo án',lesson],['💌 Thiệp, triển lãm',studio],['✍️ Thư pháp',calli],['🏎️ Đua xe',games],['📚 320 phiếu',library],['🖼️ Kho ảnh',gallery]];
-  let turn=0;const ring=el('div',{style:'position:absolute;left:50%;top:50%;transform-style:preserve-3d;transition:transform .8s'});
-  S.forEach(([name,fn],i)=>{const b=btn(name,()=>{party('💥 BÙM! '+name,1400);setTimeout(()=>show(fn),1400)});
-    b.style.cssText=`position:absolute;width:150px;height:130px;margin:-65px 0 0 -75px;font-size:18px;backface-visibility:hidden;border:4px solid #ffe27a;background:linear-gradient(#7b5cff,#19c3e6);transform:rotateY(${i*60}deg) translateZ(170px)`;ring.append(b)});
-  const spin=d=>{turn+=d;ring.style.transform=`rotateY(${turn}deg)`};
-  body.replaceChildren(el('div',{style:'position:relative;height:300px;overflow:hidden;perspective:800px;border-radius:18px;background:linear-gradient(#1b1456 60%,#8a5a34 60%)'},ring),row(btn('◀ Xoay',()=>spin(60),'alt'),btn('Xoay ▶',()=>spin(-60),'alt')));
-}
-
-/* Quản trị: nhật ký, sao lưu, khôi phục */
-const log=t=>{const a=JSON.parse(store.get('log','[]'));a.unshift(new Date().toLocaleString('vi-VN')+': '+t);store.set('log',JSON.stringify(a.slice(0,200)))};
-dlg.addEventListener('click',e=>{const t=e.target.closest('button')?.textContent;if(t&&/⬇️|📄|⚡/.test(t))log(t)});
-const settings=admin;
-admin=()=>{settings();
-  const up=el('input',{type:'file',accept:'.json',ariaLabel:'Khôi phục',onchange:async()=>{const d=JSON.parse(await up.files[0].text());if(confirm('Ghi đè dữ liệu hiện tại bằng bản sao lưu?')){for(const k in d)localStorage.setItem(k,d[k]);location.reload()}}});
-  body.append(row(btn('💾 Sao lưu',()=>save(new Blob([JSON.stringify({...localStorage})],{type:'application/json'}),'sao-luu.json')),'Khôi phục:',up),el('h3',{textContent:'Nhật ký trên máy này'}),...JSON.parse(store.get('log','[]')).map(t=>el('div',{className:'muted',textContent:t})));
-};
-
-dlg.querySelector('.row').prepend(btn('🏛️ Nhà đa năng',()=>show(hall),'gold'));
-fab.onclick=()=>show(hall);
-
-/* Thay mục "Năng lực AI (12 bài)" bằng Soạn giáo án */
-const nav=$('#nav'),swap=()=>nav.querySelectorAll('a,button').forEach(a=>{if(!/12 bài/i.test(a.textContent))return;a.textContent='📘 Soạn giáo án';a.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();show(lesson)},true)});
-new MutationObserver(swap).observe(nav,{childList:true,subtree:true});swap();
-})();
+<!doctype html>
+<html lang="vi" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>An Đi Dạy THCS</title>
+<meta name="description" content="Ứng dụng hỗ trợ giáo viên THCS lớp 6 đến 9: lớp học, học sinh, ngân hàng câu hỏi, đề kiểm tra, trợ lý AI, xưởng sáng tạo và trò chơi trên lớp. Giao diện chibi 3D với nhân vật Thầy An.">
+<link rel="icon" href="img/logo.webp">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Playfair+Display:wght@400;700&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<style>
+:root{--navy:#14285a;--teal:#0f9d9a;--gold:#ffc233;--cream:#fff8e6;--mint:#d9f6ea;--pink:#ffe1ec;--lav:#ebe5ff;--sky:#dff0ff;--bg:#eef7fb;--card:#fff;--ink:#17213f;--soft:#5b6785;--line:#d5e3ee;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0e1830;--card:#172444;--ink:#eef3ff;--soft:#a9b6d8;--line:#2d3d66;--cream:#3a3320;--mint:#153d38;--pink:#44253a;--lav:#2d2850;--sky:#16355a;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1830;--card:#172444;--ink:#eef3ff;--soft:#a9b6d8;--line:#2d3d66;--cream:#3a3320;--mint:#153d38;--pink:#44253a;--lav:#2d2850;--sky:#16355a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Be Vietnam Pro",system-ui,sans-serif}
+h1,h2,h3{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.25;margin:0 0 8px;text-wrap:balance}
+h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
+#app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+nav{background:linear-gradient(180deg,#14285a,#0d5f73);color:#fff;padding:14px 10px;position:sticky;top:0;height:100vh;overflow:auto;z-index:20}
+nav .brand{display:flex;gap:8px;align-items:center;font:800 18px/1.1 "Baloo 2",sans-serif;color:var(--gold);margin-bottom:12px}
+nav .brand img{width:58px;height:58px;border-radius:50%;object-fit:cover;background:#fff;border:2px solid var(--gold);flex:none}
+nav .brand img{touch-action:manipulation;cursor:pointer}
+/* vũ trụ */
+html{background:#05061a}html[data-theme="light"]{background:#e8ecff}
+body{background:transparent!important}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.card,header,.hero{backdrop-filter:blur(10px)}
+:root[data-theme="dark"] .card,:root[data-theme="dark"] header{background:#121a44c2;border-color:#7ea6ff3d}
+:root[data-theme="light"] .card,:root[data-theme="light"] header{background:#ffffffc9}
+:root[data-theme="dark"] .hero{background:linear-gradient(120deg,#3a1f86cc,#0c6b8acc);box-shadow:0 0 30px #7b5cff55}
+:root[data-theme="dark"] nav{background:linear-gradient(180deg,#1b1456ee,#08102eee)}
+:root[data-theme="dark"] #view a:not(.btn):not(.game){color:#9fdcff}
+.tile:hover{filter:drop-shadow(0 0 14px #7ee7ffaa)}
+#view.enter{animation:enter .45s ease-out}@keyframes enter{from{opacity:0;translate:0 18px}}
+.spark{position:fixed;width:7px;height:7px;margin:-3px;border-radius:50%;background:#ffe27a;box-shadow:0 0 10px #7ee7ff;z-index:200;pointer-events:none;animation:spark .55s ease-out forwards}@keyframes spark{to{translate:var(--x) var(--y);scale:0}}
+@media(max-width:600px){header{flex-wrap:wrap}header>input,header>.search,header>input[type=search]{order:9;flex:1 1 100%!important;width:100%}}
+#gate{position:fixed;inset:0;z-index:150;display:grid;place-items:center;padding:16px;overflow:auto;background:radial-gradient(ellipse at 30% 30%,#5b2bbdcc,#070a24f2 65%);color:#fff;transition:opacity .7s,scale .7s}
+#gate.go{opacity:0;scale:1.25;pointer-events:none}
+.gbox{display:flex;flex-wrap:wrap;gap:30px;align-items:center;justify-content:center;margin:auto}
+.hero3d{position:relative;width:min(300px,70vw);height:min(440px,48vh);display:grid;place-items:center}.hero3d img{height:min(440px,48vh);max-width:100%;object-fit:contain;position:relative;animation:bob 3.5s ease-in-out infinite;filter:drop-shadow(0 0 22px #7ee7ffaa)}
+.ring{position:absolute;width:105%;aspect-ratio:1;border:3px solid transparent;border-top-color:#7ee7ff;border-bottom-color:#ff7ac8;border-radius:50%;animation:spin 6s linear infinite}.ring.r2{width:86%;animation-direction:reverse;animation-duration:4s;opacity:.7}@keyframes spin{to{rotate:360deg}}
+#gate form{display:flex;flex-direction:column;gap:8px;width:min(340px,90vw);padding:24px;border-radius:26px;background:#ffffff14;border:1px solid #ffffff40;backdrop-filter:blur(12px);text-align:center}
+#gate h1{font-size:44px;margin:0;color:#ffe27a;text-shadow:0 0 18px #ff9d2e,0 4px 0 #7a2bbd}#gate .sub{margin:0;font-weight:700;letter-spacing:.2em;color:#7ee7ff}
+#gate input{background:#fff;color:#17213f;text-align:center}#gate button{font-size:17px;padding:13px;background:linear-gradient(90deg,#ff5fa2,#7b5cff,#19c3e6);box-shadow:0 0 22px #b06bffaa}
+.drop{border:2px dashed var(--teal);border-radius:16px;padding:34px;text-align:center;cursor:pointer;margin-bottom:8px}
+.checker{background:repeating-conic-gradient(#d5dbe8 0 25%,#fff 0 50%) 0 0/20px 20px;border-radius:12px;padding:6px;text-align:center}.checker.dk{background:repeating-conic-gradient(#1c2450 0 25%,#0b1030 0 50%) 0 0/20px 20px}
+.cutgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.cutgrid canvas{max-width:100%;max-height:55vh;height:auto}
+@media(max-width:700px){.cutgrid{grid-template-columns:1fr}}
+.game{box-shadow:0 0 0 3px #7ee7ff66,0 12px 40px #0008}.gbtn{box-shadow:0 5px 0 #0004}.gbtn:active{transform:translateY(4px);box-shadow:none}
+.react{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);z-index:95;text-align:center;pointer-events:none;animation:pop 1.2s both}.react img{height:170px}.react b{display:block;font:800 34px "Baloo 2",sans-serif;color:#fff;padding:2px 22px;border-radius:99px;background:#0f9d6a}.react.no b{background:#d9485f}
+@keyframes pop{0%{opacity:0;scale:.3}20%{opacity:1;scale:1.1}35%{scale:1}85%{opacity:1}100%{opacity:0}}
+.count{position:absolute;inset:0;z-index:5;display:grid;place-items:center;font:800 140px "Baloo 2",sans-serif;color:#fff;background:#070b22d0}
+.podium{display:flex;justify-content:center;align-items:flex-end;gap:10px}.podium>div{width:130px;display:flex;flex-direction:column;align-items:center}.podium img{height:100px;max-width:100%;object-fit:contain}.podium span{width:100%;border-radius:14px 14px 0 0;background:#ffc233;color:#14285a;font-weight:700;padding:8px;height:70px}.podium .p0 span{height:110px}.podium .p1 span{background:#d5e3ee}.podium .p2 span{background:#f0b98d;height:56px}
+.guide li{margin-bottom:8px}
+nav a{display:flex;gap:10px;align-items:center;color:#e6f4ff;text-decoration:none;padding:8px 10px;border-radius:12px;font-weight:500;font-size:14px}
+nav a:hover{background:#ffffff1c}nav a.on{background:var(--gold);color:#14285a;font-weight:700}
+.main{min-width:0}
+header{display:flex;gap:10px;align-items:center;padding:10px 20px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+header input{flex:1;max-width:420px}
+#view{padding:20px;max-width:1240px;margin:0 auto}
+button,.btn{font:600 14px "Be Vietnam Pro",sans-serif;border:0;border-radius:12px;padding:9px 14px;background:var(--teal);color:#fff;cursor:pointer;transition:transform .15s,filter .15s}
+button:hover{filter:brightness(1.08);transform:translateY(-1px)}button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+button.alt{background:var(--sky);color:var(--ink)}button.gold{background:var(--gold);color:#14285a}button.bad{background:#d9485f}button.sm{padding:5px 10px;font-size:13px}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;max-width:100%;min-width:0}
+textarea{width:100%;resize:vertical}
+label.f{display:block;margin:0 0 10px;font-weight:600;font-size:13px}label.f>input,label.f>select,label.f>textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 4px 14px #14285a12}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp{flex:1}.muted{color:var(--soft);font-size:13px}
+.hero{display:flex;align-items:center;gap:16px;border-radius:24px;padding:18px 22px;margin-bottom:18px;background:linear-gradient(120deg,var(--sky),var(--mint));overflow:hidden}
+.hero>div{flex:1;min-width:0}.hero img{height:128px;max-width:34%;object-fit:contain;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.tile{text-decoration:none;color:inherit;display:block;text-align:center;transition:transform .18s}.tile:hover{transform:translateY(-4px)}.tile img{height:92px;max-width:100%;object-fit:contain}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--soft);font-size:12px}
+.tag{display:inline-block;background:var(--lav);border-radius:99px;padding:1px 10px;font-size:12px;font-weight:600}
+.empty{text-align:center;padding:26px}.empty img{height:110px}
+.banner{background:var(--cream);border-bottom:2px solid var(--gold);padding:8px 20px;font-size:13px}
+dialog{border:0;border-radius:20px;padding:20px;width:min(620px,94vw);max-height:90vh;background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog::backdrop{background:#0a1433aa}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;display:flex;flex-direction:column;gap:6px;width:max-content;max-width:92vw}
+#toast div{background:#14285a;color:#fff;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px #0005}
+.menu{display:none}
+.stat{font:800 30px "Baloo 2";color:var(--teal);font-variant-numeric:tabular-nums}
+/* studio */
+.studio{display:grid;grid-template-columns:1fr 270px;gap:14px}.stage{width:100%;height:auto;border-radius:10px;box-shadow:0 6px 24px #0003;touch-action:none;background:#fff;display:block}
+.pages{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+/* games */
+.game{border-radius:24px;padding:18px;position:relative;overflow:hidden;color:#17213f;min-height:420px;background-size:cover;background-position:center}
+.game .panel{background:#fffffff0;border-radius:18px;padding:14px;margin-bottom:12px}
+.game input,.game select{background:#fff;color:#17213f}.game button.alt{background:#dff0ff;color:#14285a}
+.g-bus{background:linear-gradient(#aee2ff 0 55%,#8fd47a 55% 70%,#59627a 70%)}
+.g-wheel{background:radial-gradient(circle at 50% 30%,#fff3b0,#ff9fc0 55%,#7b5bd6)}
+.g-pic{background:repeating-linear-gradient(90deg,#b98450 0 38px,#a9743f 38px 40px)}
+.g-quiz{background:radial-gradient(circle at 50% 0,#3b6cff,#14285a 70%)}
+.g-cross{background:linear-gradient(135deg,#0f6b5c,#0b3f4f)}
+.g-match{background:linear-gradient(135deg,#ffd9e8,#e2d9ff)}
+.g-memory{background:radial-gradient(#ffffff55 2px,transparent 3px) 0 0/26px 26px,#0f9d9a}
+.g-ladder{background:linear-gradient(#1b1f4d,#7b5bd6 60%,#ffb15c)}
+.g-reveal,.g-who{background:linear-gradient(160deg,#2a1b52,#c2417a)}
+.g-battle{background:linear-gradient(100deg,#e4572e 0 49.6%,#fff 49.6% 50.4%,#2274a5 50.4%)}
+.road{position:relative;height:66px;border-bottom:4px dashed #fff;margin-bottom:6px}.bus{position:absolute;bottom:4px;transition:left .8s cubic-bezier(.3,1.4,.5,1);width:92px;height:44px;border-radius:12px 18px 8px 8px;color:#14285a;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;box-shadow:0 4px 0 #0003}
+.bus:before,.bus:after{content:"";position:absolute;bottom:-9px;width:18px;height:18px;border-radius:50%;background:#222;border:4px solid #ccc}.bus:before{left:10px}.bus:after{right:10px}
+.tiles{display:grid;gap:8px}.gbtn{min-height:62px;font-size:16px;white-space:normal;overflow-wrap:anywhere}
+.flip{height:96px;background:var(--gold);color:#14285a;font-size:26px}.flip.up{background:#fff;font-size:14px}.flip.done{background:#b9f3cf;font-size:14px}
+.cell{width:clamp(22px,6.5vw,38px);height:clamp(26px,6.5vw,38px);display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:6px;margin:1px;font-weight:800;flex:none}.cell.key{background:#ffe08a}
+.conf{position:fixed;top:-12px;width:9px;height:14px;z-index:90;animation:fall 2.2s linear forwards}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+@media(max-width:860px){#app{display:block}nav{position:fixed;left:0;width:240px;transform:translateX(-105%);transition:transform .2s}nav.open{transform:none;box-shadow:0 0 0 100vw #0007}.menu{display:inline-block}header{padding:10px 16px}#view{padding:16px}.studio{grid-template-columns:1fr}.hero img{height:96px}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div id="app">
+<nav id="nav" aria-label="Phân hệ"></nav>
+<div class="main">
+<header><button class="alt menu" id="menu" aria-label="Mở menu">☰</button><input id="search" type="search" placeholder="Tìm học sinh, câu hỏi, học liệu, sản phẩm…" aria-label="Tìm kiếm"><span class="sp"></span><button class="alt" id="bell" aria-label="Thông báo">🔔 <b id="nb"></b></button><button class="alt" id="me" aria-label="Hồ sơ">👤</button></header>
+<div id="banner"></div>
+<main id="view"><p>Đang tải dữ liệu…</p></main>
+</div></div>
+<dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script src="lib/pdflib.js"></script><script src="lib/pptx.js"></script><script src="lib/docx.js"></script>
+<script src="core.js"></script><script src="manage.js"></script><script src="studio.js"></script><script src="games.js"></script><script src="reader.js"></script><script src="ai-cut.js"></script><script src="pro.js"></script><script src="web-ai.js"></script><script src="boot.js"></script><script src="fx.js"></script>
+</body>
+</html>
